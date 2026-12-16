@@ -644,14 +644,15 @@ function statCard(value, label, sub) {
   return card;
 }
 
-function renderSweepCharts(sweep, completeness) {
-  const fragment = document.createDocumentFragment();
-  const concurrencies = sweep.map(p => p.concurrency);
-
-  // Summary stats from highest concurrency
-  const peak = sweep[sweep.length - 1];
+function peakThroughputStats(points) {
+  const peak = points.reduce((best, point) => {
+    if (point.output_tok_s === best.output_tok_s) {
+      return point.concurrency < best.concurrency ? point : best;
+    }
+    return point.output_tok_s > best.output_tok_s ? point : best;
+  });
   const statsRow = node('div', null, 'stat-row');
-  if (peak.output_tok_s != null) statsRow.append(statCard(`${Math.round(peak.output_tok_s)}`, 'Output tok/s', `at C=${peak.concurrency}`));
+  statsRow.append(statCard(`${Math.round(peak.output_tok_s)}`, 'Peak output tok/s', `at C=${peak.concurrency}`));
   if (peak.ttft_ms_p50 != null) statsRow.append(statCard(`${Math.round(peak.ttft_ms_p50)}ms`, 'TTFT p50', `at C=${peak.concurrency}`));
   if (peak.ttft_ms_p95 != null) statsRow.append(statCard(`${Math.round(peak.ttft_ms_p95)}ms`, 'TTFT p95', `at C=${peak.concurrency}`));
   if (peak.itl_ms_p50 != null) statsRow.append(statCard(`${Math.round(peak.itl_ms_p50 * 10) / 10}ms`, 'ITL p50', `at C=${peak.concurrency}`));
@@ -659,7 +660,13 @@ function renderSweepCharts(sweep, completeness) {
   if (peak.context_overflow_rate != null) statsRow.append(statCard(`${(peak.context_overflow_rate * 100).toFixed(1)}%`, 'Context overflow', `at C=${peak.concurrency}`));
   if (peak.ttft_ms_avg != null) statsRow.append(statCard(`${Math.round(peak.ttft_ms_avg)}ms`, 'TTFT avg', `at C=${peak.concurrency}`));
   if (peak.itl_ms_avg != null) statsRow.append(statCard(`${Math.round(peak.itl_ms_avg * 10) / 10}ms`, 'ITL avg', `at C=${peak.concurrency}`));
-  if (statsRow.children.length) fragment.append(statsRow);
+  return statsRow;
+}
+
+function renderSweepCharts(sweep, completeness) {
+  const fragment = document.createDocumentFragment();
+  const tputData = sweep.filter(p => Number.isFinite(p.output_tok_s) && p.output_tok_s >= 0);
+  if (tputData.length) fragment.append(peakThroughputStats(tputData));
   if (sweep.length <= 2 || completeness === 'smoke') return fragment;
   if (typeof Chart === 'undefined') {
     fragment.append(node('p', 'Charts unavailable. Summary statistics and run evidence remain available.', 'banner'));
@@ -691,7 +698,6 @@ function renderSweepCharts(sweep, completeness) {
   }
 
   // Throughput chart — average, single series
-  const tputData = sweep.filter(p => p.output_tok_s != null);
   if (tputData.length > 1) {
     const card = node('div', null, 'chart-card');
     card.append(node('h3', 'Output Throughput'));
