@@ -652,14 +652,23 @@ function peakThroughputStats(points) {
     return point.output_tok_s > best.output_tok_s ? point : best;
   });
   const statsRow = node('div', null, 'stat-row');
-  statsRow.append(statCard(`${Math.round(peak.output_tok_s)}`, 'Peak output tok/s', `at C=${peak.concurrency}`));
-  if (peak.ttft_ms_p50 != null) statsRow.append(statCard(`${Math.round(peak.ttft_ms_p50)}ms`, 'TTFT p50', `at C=${peak.concurrency}`));
-  if (peak.ttft_ms_p95 != null) statsRow.append(statCard(`${Math.round(peak.ttft_ms_p95)}ms`, 'TTFT p95', `at C=${peak.concurrency}`));
-  if (peak.itl_ms_p50 != null) statsRow.append(statCard(`${Math.round(peak.itl_ms_p50 * 10) / 10}ms`, 'ITL p50', `at C=${peak.concurrency}`));
-  if (peak.itl_ms_p95 != null) statsRow.append(statCard(`${Math.round(peak.itl_ms_p95 * 10) / 10}ms`, 'ITL p95', `at C=${peak.concurrency}`));
-  if (peak.context_overflow_rate != null) statsRow.append(statCard(`${(peak.context_overflow_rate * 100).toFixed(1)}%`, 'Context overflow', `at C=${peak.concurrency}`));
-  if (peak.ttft_ms_avg != null) statsRow.append(statCard(`${Math.round(peak.ttft_ms_avg)}ms`, 'TTFT avg', `at C=${peak.concurrency}`));
-  if (peak.itl_ms_avg != null) statsRow.append(statCard(`${Math.round(peak.itl_ms_avg * 10) / 10}ms`, 'ITL avg', `at C=${peak.concurrency}`));
+  const concurrency = `at C=${peak.concurrency}`;
+  const formatTTFT = value => `${Math.round(value)}ms`;
+  const formatITL = value => `${Math.round(value * 10) / 10}ms`;
+
+  function addStat(label, value, format) {
+    if (!Number.isFinite(value)) return;
+    statsRow.append(statCard(format(value), label, concurrency));
+  }
+
+  addStat('Peak output tok/s', peak.output_tok_s, value => String(Math.round(value)));
+  addStat('TTFT p50', peak.ttft_ms_p50, formatTTFT);
+  addStat('TTFT p95', peak.ttft_ms_p95, formatTTFT);
+  addStat('ITL p50', peak.itl_ms_p50, formatITL);
+  addStat('ITL p95', peak.itl_ms_p95, formatITL);
+  addStat('Context overflow', peak.context_overflow_rate, value => `${(value * 100).toFixed(1)}%`);
+  addStat('TTFT avg', peak.ttft_ms_avg, formatTTFT);
+  addStat('ITL avg', peak.itl_ms_avg, formatITL);
   return statsRow;
 }
 

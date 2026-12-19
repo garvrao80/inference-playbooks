@@ -69,9 +69,17 @@ def test_peak_tie_prefers_lower_concurrency_without_borrowing_latency(benchmark_
 
 
 def test_single_point_summary(benchmark_page):
-    draw(benchmark_page, [{'concurrency': 1, 'output_tok_s': 42, 'ttft_ms_avg': 15}])
-    expect(benchmark_page.locator('.stat-card__value')).to_have_text(['42', '15ms'])
-    expect(benchmark_page.locator('.stat-card__sub')).to_have_text(['at C=1'] * 2)
+    draw(benchmark_page, [{'concurrency': 1, 'output_tok_s': 42.2, 'ttft_ms_avg': 14.8,
+                           'itl_ms_avg': 3.26, 'context_overflow_rate': 0}])
+    expect(benchmark_page.locator('.stat-card__value')).to_have_text(['42', '0.0%', '15ms', '3.3ms'])
+    expect(benchmark_page.locator('.stat-card__sub')).to_have_text(['at C=1'] * 4)
+
+
+def test_peak_summary_skips_invalid_metrics_and_keeps_zero(benchmark_page):
+    draw(benchmark_page, [{'concurrency': 4, 'output_tok_s': 80, 'ttft_ms_p50': 0,
+                           'ttft_ms_p95': float('inf'), 'itl_ms_avg': float('nan'),
+                           'context_overflow_rate': '0.5'}])
+    expect(benchmark_page.locator('.stat-card__value')).to_have_text(['80', '0ms'])
 
 
 def test_no_valid_throughput_preserves_latency_chart_without_a_peak(benchmark_page):
